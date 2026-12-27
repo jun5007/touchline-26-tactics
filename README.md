@@ -65,6 +65,11 @@ npm run dev
 
 ## 테스트
 
+프로덕션 빌드를 로컬에서 실행한 뒤 Chromium 브라우저 테스트를 자동으로 수행합니다. 데스크톱 및 모바일 크기에서 미션 선택, 교체 결정, 새로고침과 저장 기록 없는 결과 URL 복구를 확인합니다. 실제 모바일 기기나 외부 공개 배포 검증은 아닙니다.
+
+로컬에서 재현하려면 Python 3.12 환경에서 `python -m pip install playwright==1.62.0`, `python -m playwright install chromium`을 실행한 후 `npm run build`와 `npm run start -- --hostname 127.0.0.1`로 서버를 시작하고 다른 터미널에서 `python scripts/browser_smoke.py`를 실행합니다.
+
+
 ```bash
 npm run lint
 npm run test
