@@ -1,16 +1,20 @@
-"""Production-build browser smoke test; no external service or real user data."""
+"""Browser smoke test for a local production build or explicitly supplied origin."""
+import argparse
 import re
+import sys
 import time
+from urllib.parse import urlsplit
 from urllib.request import urlopen
 from playwright.sync_api import expect, sync_playwright
 
-BASE = "http://127.0.0.1:3000"
+LOCAL_BASE = "http://127.0.0.1:3000"
+ENGINES = ("chromium", "firefox", "webkit")
 
 
-def wait_for_server():
+def wait_for_server(base):
     for _ in range(60):
         try:
-            with urlopen(BASE, timeout=2) as response:
+            with urlopen(base, timeout=2) as response:
                 if response.status == 200:
                     return
         except OSError:
@@ -18,21 +22,24 @@ def wait_for_server():
     raise RuntimeError("Production server did not become ready")
 
 
-def check(browser, mobile):
+def check(browser, engine, base, mobile):
+    # Firefox does not implement Playwright mobile emulation. Its narrow
+    # viewport still exercises responsive layout, with desktop input semantics.
+    emulate_mobile = mobile and engine != "firefox"
     context = browser.new_context(
         viewport={"width": 390 if mobile else 1440, "height": 844 if mobile else 900},
-        is_mobile=mobile,
-        has_touch=mobile,
+        is_mobile=emulate_mobile,
+        has_touch=emulate_mobile,
         device_scale_factor=1,
     )
     page = context.new_page()
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
     try:
-        response = page.goto(BASE)
+        response = page.goto(base)
         assert response and response.ok
         expect(page.locator("h1").first).to_be_visible()
-        response = page.goto(BASE + "/matches")
+        response = page.goto(base + "/matches")
         assert response and response.ok
         links = page.locator('a[href$="/briefing"]')
         expect(links.first).to_be_visible()
@@ -40,7 +47,8 @@ def check(browser, mobile):
         assert routes, "No manager missions on matches page"
         completed = False
         for route in routes:
-            page.goto(BASE + route)
+            response = page.goto(base + route)
+            assert response and response.ok, f"Mission route failed: {route}"
             page.locator('a[href$="/tactics"]').first.click()
             expect(page).to_have_url(re.compile(r"/tactics$"))
             expect(page.get_by_role("heading", name="필드에서 OUT 선수를 선택")).to_be_visible()
@@ -70,22 +78,63 @@ def check(browser, mobile):
         fresh = browser.new_context()
         try:
             missing = fresh.new_page()
-            missing.goto(result_url)
+            response = missing.goto(result_url)
+            assert response and response.ok
             expect(missing.get_by_role("heading", name="결정을 다시 확인해 주세요")).to_be_visible()
         finally:
             fresh.close()
+        response = page.goto(base + "/__touchline_smoke_missing_route__")
+        assert response and response.status == 404, "Missing route must return HTTP 404"
         assert not errors, "Browser page errors: " + "; ".join(errors)
-        print(f"{'mobile viewport' if mobile else 'desktop'}: mission, decision, reload and missing-state recovery passed")
+        print(f"{engine} / {'narrow viewport' if mobile else 'desktop'}: mission, decision, reload, missing-state recovery and HTTP 404 passed")
     finally:
         context.close()
 
 
-if __name__ == "__main__":
-    wait_for_server()
+def parse_args():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--browser", choices=ENGINES, action="append",
+                        help="Repeat to check multiple engines (default: chromium).")
+    parser.add_argument("--base-url", default=LOCAL_BASE,
+                        help="HTTP(S) origin to check; defaults to the local production build.")
+    args = parser.parse_args()
+    try:
+        origin = urlsplit(args.base_url)
+        if (origin.scheme not in ("http", "https") or not origin.hostname
+                or origin.username is not None or origin.password is not None
+                or origin.path not in ("", "/") or origin.query or origin.fragment):
+            raise ValueError("expected an HTTP(S) origin without credentials, path or query")
+        _ = origin.port
+    except ValueError as exc:
+        parser.error(str(exc))
+    args.base_url = args.base_url.rstrip("/")
+    return args
+
+
+def main():
+    args = parse_args()
+    if args.base_url == LOCAL_BASE:
+        wait_for_server(args.base_url)
+    failures = []
     with sync_playwright() as playwright:
-        browser = playwright.chromium.launch()
-        try:
-            check(browser, mobile=False)
-            check(browser, mobile=True)
-        finally:
-            browser.close()
+        for engine in dict.fromkeys(args.browser or ("chromium",)):
+            try:
+                browser = getattr(playwright, engine).launch()
+            except Exception as error:
+                failures.append(f"{engine}: failed to launch: {error}")
+                continue
+            try:
+                for mobile in (False, True):
+                    try:
+                        check(browser, engine, args.base_url, mobile)
+                    except Exception as error:
+                        failures.append(f"{engine} / {'narrow viewport' if mobile else 'desktop'}: {error}")
+            finally:
+                browser.close()
+    for failure in failures:
+        print(failure, file=sys.stderr)
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

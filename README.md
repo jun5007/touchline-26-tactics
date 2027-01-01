@@ -65,9 +65,9 @@ npm run dev
 
 ## 테스트
 
-프로덕션 빌드를 로컬에서 실행한 뒤 Chromium 브라우저 테스트를 자동으로 수행합니다. 데스크톱 및 모바일 크기에서 미션 선택, 교체 결정, 새로고침과 저장 기록 없는 결과 URL 복구를 확인합니다. 실제 모바일 기기나 외부 공개 배포 검증은 아닙니다.
+프로덕션 빌드를 로컬에서 실행한 뒤 Playwright의 Chromium·Firefox·WebKit 브라우저 엔진을 대상으로 데스크톱 및 좁은 화면에서 미션 선택, 교체 결정, 새로고침, 저장 기록 없는 결과 URL 복구, HTTP 404를 검사하도록 구성했습니다. Firefox의 좁은 화면은 모바일 에뮬레이션이 아닌 뷰포트 검사입니다. 실제 Chrome·Edge·Safari 앱, 모바일 기기 또는 외부 공개 배포 검증과 구분합니다. 결과는 GitHub Actions에서 확인합니다.
 
-로컬에서 재현하려면 Python 3.12 환경에서 `python -m pip install playwright==1.62.0`, `python -m playwright install chromium`을 실행한 후 `npm run build`와 `npm run start -- --hostname 127.0.0.1`로 서버를 시작하고 다른 터미널에서 `python scripts/browser_smoke.py`를 실행합니다.
+로컬에서 재현하려면 Python 3.12 환경에서 `python -m pip install playwright==1.62.0`, `python -m playwright install chromium firefox webkit`을 실행한 후 `npm run build`와 `npm run start -- --hostname 127.0.0.1`로 서버를 시작하고 다른 터미널에서 `python scripts/browser_smoke.py --browser chromium --browser firefox --browser webkit`를 실행합니다. 향후 공개 배포 주소가 확보되면 같은 명령에 `--base-url https://자신의-배포-주소`를 추가하여 외부에서 검사할 수 있습니다. 실제 주소를 확인하기 전에는 배포 완료로 기록하지 않습니다.
 
 
 ```bash
@@ -84,7 +84,7 @@ GitHub Actions가 위 검사와 라이선스 목록, 점수 분포 검사를 실
 
 - 적합도는 실제 승패나 전문가 평가와 비교해 검증하지 않았습니다.
 - 컨디션은 출전 시간만으로 만든 추정값입니다.
-- 키보드만 쓰는 조작, 끌어 놓기, Safari, 실제 모바일 기기는 확인하지 못했습니다.
+- 키보드만 쓰는 조작, 끌어 놓기, 실제 Safari 앱 및 모바일 기기는 확인하지 못했습니다.
 - 공개 배포 주소는 없습니다.
 
 ## 권리와 라이선스
