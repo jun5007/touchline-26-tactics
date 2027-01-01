@@ -75,13 +75,15 @@ npm run build
 npm run data:future-leakage
 ```
 
-GitHub Actions runs these checks along with license inventory and score distribution checks.
+GitHub Actions runs these checks along with license inventory and score distribution checks. A production-build Playwright smoke test is configured for Chromium, Firefox and WebKit in desktop and narrow viewports. It checks mission selection, substitution, reload, missing-state recovery and HTTP 404. Firefox uses a narrow desktop viewport, not mobile emulation. See Actions for observed results. This does not establish compatibility with physical mobile devices, branded browsers or a public deployment.
+
+Run `python scripts/browser_smoke.py --browser chromium --browser firefox --browser webkit` after installing Playwright 1.62.0 and its three browser engines and starting the local production server. Once a real deployment URL exists, add `--base-url https://your-deployment-origin` to check it externally.
 
 ## Limitations
 
 - The fit score has not been compared with match results or expert judgment.
 - Condition is an estimate based only on minutes played.
-- Keyboard-only use, drag and drop, Safari and physical mobile devices have not been tested.
+- Keyboard-only use, drag and drop, the Safari application and physical mobile devices have not been tested.
 - There is no public deployment.
 
 ## Rights and License
